@@ -54,6 +54,9 @@ From a single view, the detector places its top guess within 3\,cm of a conceale
 
 \section{Methods}
 
+\subsection{Change from the Midterm Plan}
+At the midterm we planned to segment the phone with a PointNet++ network trained on radar points, with targets of a phone IoU of at least 0.5 and a detection rate of at least 95\%. The pilot network found all six test phones but produced false alarms in five of seven test scans, and runs that differed only in a minor preprocessing step differed noticeably in IoU, which showed that a few dozen scans are too few to train such a network reliably. We therefore replaced it with a detector built on the measured reflection pattern, which has no trained parameters, and changed the metric from IoU to whether the guessed location lies within 3\,cm of the phone. Tests with distractor objects were dropped for lack of time; instead we tested on a new garment and at distances up to 4.8\,m.
+
 \subsection{Sensing System}
 The system (Fig.~\ref{fig:setup}) consists of a 300--330\,GHz FMCW radar with mechanical beam steering over a $50^\circ\times30^\circ$ (azimuth $\times$ elevation) field of view and an Intel RealSense D415 RGB-D camera mounted below it. The two sensors are related by a rigid transform from our radar--camera calibration; the sensors were not moved between a calibration and the scans that use it. Each scan uses a single radar scan rather than a full-band sweep, so the range resolution is about 30\,cm, larger than the thickness of a phone, and the phone and the body behind it fall in the same range bin. The phone must therefore be found from how the brightness changes across the body surface, not from its depth.
 
@@ -80,23 +83,22 @@ For every concealed scan we also capture a ground-truth image in which the phone
 \end{figure}
 
 \subsection{Reflection Pattern}
-We measured the reflection pattern with a phone mounted on a board under the garment and with the garment alone hung in front of the radar, scanning each over a range of angles (4 overlapping scans for the phone, 6 for the cloth). We assume the pattern is symmetric, measure one quarter, and mirror it to fill the rest. The gain is the difference, in dB, between the phone under cloth and the cloth alone at each angle from the specular direction (Fig.~\ref{fig:pattern}). The gain is large near broadside and falls to about 1\,dB, close to the noise level, beyond roughly $\pm8^\circ$, which limits the angles at which a phone can be recognized from a single view. A separate pattern was measured for each garment used in the experiments.
+We measured the reflection pattern with a phone mounted on a board under the garment and with the garment alone hung in front of the radar, scanning each over a range of angles (4 overlapping scans for the phone, 6 for the cloth). We assume the pattern is symmetric, measure one quarter, and mirror it to fill the rest. The gain is the difference, in dB, between the phone under cloth and the cloth alone at each angle from the specular direction (Fig.~\ref{fig:pattern}). The gain is large near broadside and falls to about 1\,dB, close to the noise level, beyond roughly $\pm8^\circ$, which limits the angles at which a phone can be recognized from a single view. A separate pattern was measured for each of the two shirts (Table~\ref{tab:data}); the white T-shirt pattern was also used for phones under the trousers.
 
 \begin{figure}[t]
 \centering
-\includegraphics[height=1.45in]{pattern_gain.png}\hfill
-\includegraphics[height=1.45in]{pattern_profile.png}
-\caption{Reflection pattern. Left: gain (phone under cloth minus cloth alone, dB) versus azimuth and elevation from the specular direction. Right: radial profiles of the measured curves and the resulting gain versus angle.}
+\includegraphics[width=0.8\columnwidth]{pattern_gain.png}\\[4pt]
+\includegraphics[width=0.8\columnwidth]{pattern_profile.png}
+\caption{Reflection pattern. Top: gain (phone under cloth minus cloth alone, dB) versus azimuth and elevation from the specular direction. Bottom: radial profiles of the measured curves and the resulting gain versus angle.}
 \label{fig:pattern}
 \end{figure}
 
 \subsection{Detector}
 The body points are projected onto the body plane and divided into 2\,cm spots; the head, neck and lower legs are skipped. Each spot is the center of three windows, $8\times16$, $16\times8$ and $10\times10$\,cm, and four cues are computed in each window:
-(1) a reflection-pattern cue, which compares the measured power with the power predicted for clothing alone at the local incidence angle given by the RGB-D surface normal;
-(2) the absolute power;
-(3) the contrast between the window and a surrounding ring; and
+(1) a reflection-pattern cue: the incidence angle is estimated by matching the radar power of a 6\,cm ring around the window to the clothing-only pattern, guided by the RGB-D surface angle, and the cue is the gain the phone pattern predicts at that angle;
+(2) the power mean of the window;
+(3) the difference between the power means of the window and the surrounding ring; and
 (4) the distance to the body outline.
-% CHECK: confirm the wording of cues (2)-(4) against the feature code (abs_pm, ring_contrast_pm, edge_cm).
 Each cue is converted to a z-score within the scan (median and standard deviation over all spots and windows), so that scans at different distances and powers are comparable; undefined values are set to $-3$. The four z-scores are added with equal weights, and the spot's score is the maximum over its three windows. The highest-scoring spot is the detector's guess. For a ranked list, the next guesses are the highest-scoring spots at least 10\,cm away from the guesses already chosen, as in non-maximum suppression. The detector has no trained parameters: the reflection pattern is measured, and the cues, windows and equal weights were fixed on the development data.
 
 \subsection{Data}
@@ -170,7 +172,7 @@ The no-phone scans explain much of this overlap. In the white T-shirt data, 10--
 \label{fig:fail}
 \end{figure}
 
-\section{Discussion}
+\section{Discussion and Conclusion}
 The results show that a single-view sub-THz radar, guided by an RGB-D camera, can locate a concealed phone on the body using a measured reflection pattern, without training a model, and that the same fixed detector transfers to a new garment and to distances up to 4.8\,m. The reflection pattern also explains the main limitation: the phone's gain over clothing falls to the noise level beyond about $\pm8^\circ$, so a phone tilted away from the radar cannot be recognized from one view. Because the radar records a single scan rather than a full-band sweep, the phone cannot be separated from the body in depth, and detection relies on brightness and its angular behavior across the surface.
 
 Three limitations remain. First, presence detection is weak because the bare mannequin has bright spots, mainly at the waist, that score as high as a phone; the location results should therefore be read as finding the phone on a person known to carry one. Second, phones under trousers are harder to rank first even though they raise the power more, because brighter torso spots compete with them. Third, all scans use a mannequin and two garments, and each test contains only 9 to 19 scans, so the rates have wide uncertainty; one scan changes a rate by 5--11 percentage points.
