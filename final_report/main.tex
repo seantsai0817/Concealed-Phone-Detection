@@ -1,0 +1,236 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Multimodal Concealed Phone Detection System}
+
+\author{\IEEEauthorblockN{Yung-Hsin (Sean) Tsai}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering\\
+Rice University, Houston, TX, USA\\
+yt66@rice.edu}}
+
+\maketitle
+
+\begin{abstract}
+Smartphones are restricted in many secure locations, but finding one hidden under clothing still requires a manual search or a walk-through scanner. We locate a concealed phone from a single view at a distance of several meters, using a 300--330\,GHz FMCW imaging radar calibrated to an Intel RealSense D415 RGB-D camera. A phone is hard to find because it reflects strongly only when it nearly faces the radar, while body regions that face the radar can be just as bright. We therefore measure how much clothing alone and a phone under the same clothing reflect at each angle of incidence, and use the RGB-D surface angle to compare each body spot with this reflection pattern. The detector scores every 2\,cm spot on the body by adding this reflection-pattern cue to three simple cues with equal weights; it needs no model training. Fixed on 16 development scans, the detector was tested on 19 unseen scans of a mannequin in a different garment at 2.5--4.8\,m. The top-scoring spot was within 3\,cm of the phone in 12 of 19 scans, and one of the top three spots was within 3\,cm in 16 of 19. A second test with a tuning/held-out split showed that tuned weights and learned models did not outperform the fixed equal-weight detector. Deciding whether any phone is present remains weak, because the bare mannequin has bright spots at the waist.
+\end{abstract}
+
+\section{Introduction}
+
+Smartphones are restricted in controlled environments where unauthorized communication, recording, or access to information poses security, privacy, or policy-compliance risks.
+Enforcement today relies on manual searches, which are labor-intensive, or on walk-through scanners that require each person to stop and cooperate.
+We aim to locate a phone hidden under clothing from a few meters away and from a single view, without imaging the body beneath the clothing, so that monitoring can be unobtrusive and privacy-preserving.
+
+Many sensing technologies have been explored for detecting objects carried on a person~\cite{chen2005}.
+Surveillance cameras combined with deep learning can now detect visible weapons automatically~\cite{olmos2018}, but cameras cannot see objects hidden under clothing and raise privacy concerns~\cite{senior2005}.
+Other parts of the electromagnetic spectrum, including infrared~\cite{kowalski2019}, X-ray~\cite{nas2015}, millimeter-wave~\cite{sheen2001} and terahertz~\cite{federici2005}, have therefore been used to detect concealed objects.
+Millimeter-wave and sub-terahertz (sub-THz) radar overcome some of these limits by sensing through clothing.
+Existing radar systems fall into two groups.
+Multi-view systems, such as airport scanners that sweep antennas around a stationary person~\cite{nas2017,sheen2001}, work only where the scanner is installed.
+Single-view systems can be deployed more flexibly, but see each surface from only one angle, which makes detection harder.
+Single-view sub-THz radars have produced high-resolution images of concealed objects~\cite{cooper2011,grajal2015} and flagged persons as threats using a polarization anomaly index~\cite{robertson}, while those at 24--77\,GHz use learned models to detect concealed weapons~\cite{mitchell2023,pei2024,kaul2024} but detect concealed phones with low accuracy~\cite{gao2022}.
+
+A concealed phone is hard to find for two reasons.
+First, its flat, smooth surface acts like a mirror at the roughly 1\,mm wavelength of sub-THz radar, so the phone reflects energy back to the radar only when it nearly faces it; this angular limit has been noted but not measured~\cite{kaul2024,wu2020}.
+Second, body regions that face the radar can reflect as strongly as a phone, so searching for the brightest spot without accounting for the angle of incidence is unreliable.
+
+We address both problems with a sub-THz FMCW radar and an RGB-D camera that are calibrated to each other.
+Our key idea is that clothing and a phone reflect differently depending on the angle at which the radar wave hits them.
+We first measure how much clothing alone reflects at each angle.
+During detection, the RGB-D camera gives the angle at each point on the body, and we compare the measured reflection with what clothing alone should reflect at that angle.
+Body regions that are bright only because they face the radar match the clothing pattern, while a phone reflects more, so this difference becomes a cue that points to the phone.
+We combine it with three simple cues and keep the most phone-like spot, without training a model.
+
+The main contribution of this work is, to the best of our knowledge, the first use of an incidence-angle-dependent reflection pattern as a feature for detecting concealed objects, which we apply to smartphones hidden under clothing at sub-THz frequencies.
+To support this approach, we measure the reflection patterns of clothing alone and of a phone under the same clothing.
+Because the detector is built directly on these physically meaningful measurements rather than learned from raw radar signals, it needs no training data and keeps the same fixed settings across garments and distances.
+From a single view, the detector places its top guess within 3\,cm of a concealed phone in 12 of 19 unseen scans, and one of its top three guesses within 3\,cm in 16 of 19, at 2.5--4.8\,m.
+
+\section{Methods}
+
+\subsection{Sensing System}
+The system (Fig.~\ref{fig:setup}) consists of a 300--330\,GHz FMCW radar with mechanical beam steering over a $50^\circ\times30^\circ$ (azimuth $\times$ elevation) field of view and an Intel RealSense D415 RGB-D camera mounted below it. The two sensors are related by a rigid transform from our radar--camera calibration; the sensors were not moved between a calibration and the scans that use it. Each scan uses a single radar scan rather than a full-band sweep, so the range resolution is about 30\,cm, larger than the thickness of a phone, and the phone and the body behind it fall in the same range bin. The phone must therefore be found from how the brightness changes across the body surface, not from its depth.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\columnwidth]{setup_annot.jpg}
+\caption{Sensing system: the 300--330\,GHz imaging radar (green) and the RealSense D415 RGB-D camera (blue).}
+\label{fig:setup}
+\end{figure}
+
+\subsection{Radar Point Cloud}
+For each beam, the raw data are range-compressed with an FFT and the power is averaged over four scan passes. A range bin is detected when its power exceeds the median power of that beam by 25\,dB, and every local power peak among the detected bins becomes a point. Each detection is converted from (azimuth, elevation, range) to Cartesian coordinates and stored with its power in dB.
+
+\subsection{Body Crop and Automatic Labels}
+Radar points are transformed into the camera frame and projected into the color image with the pinhole model, $u=f_x X/Z+c_x$, $v=f_y Y/Z+c_y$. A point is kept as part of the body if it projects onto the mannequin mask from the depth image and lies between 10\,cm in front of and 45\,cm behind the RGB-D surface at that pixel; the window extends behind the surface because radar returns are smeared in depth by the coarse range resolution. Points near the floor and more than 45\,cm to either side of the body center are removed.
+
+For every concealed scan we also capture a ground-truth image in which the phone is visible (Fig.~\ref{fig:label}). The phone is found in the color image as a dark region, the region is dilated by 20 pixels, and its outline is grown by 4\,cm to allow for radar--camera misalignment; when the automatic finder failed, the phone box was drawn by hand. A body point is labeled \emph{phone} when it projects inside this outline and lies between 15\,cm in front of and 30\,cm behind the phone surface. These labels are used only for evaluation; the detector never sees them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{label_gt.png}
+\caption{Automatic ground truth (set 22). Left: ground-truth image with the phone visible and the grown phone outline. Right: radar body points, with the points labeled \emph{phone} in red.}
+\label{fig:label}
+\end{figure}
+
+\subsection{Reflection Pattern}
+We measured the reflection pattern with a phone mounted on a board under the garment and with the garment alone hung in front of the radar, scanning each over a range of angles (4 overlapping scans for the phone, 6 for the cloth). We assume the pattern is symmetric, measure one quarter, and mirror it to fill the rest. The gain is the difference, in dB, between the phone under cloth and the cloth alone at each angle from the specular direction (Fig.~\ref{fig:pattern}). The gain is large near broadside and falls to about 1\,dB, close to the noise level, beyond roughly $\pm8^\circ$, which limits the angles at which a phone can be recognized from a single view. A separate pattern was measured for each garment used in the experiments.
+
+\begin{figure}[t]
+\centering
+\includegraphics[height=1.45in]{pattern_gain.png}\hfill
+\includegraphics[height=1.45in]{pattern_profile.png}
+\caption{Reflection pattern. Left: gain (phone under cloth minus cloth alone, dB) versus azimuth and elevation from the specular direction. Right: radial profiles of the measured curves and the resulting gain versus angle.}
+\label{fig:pattern}
+\end{figure}
+
+\subsection{Detector}
+The body points are projected onto the body plane and divided into 2\,cm spots; the head, neck and lower legs are skipped. Each spot is the center of three windows, $8\times16$, $16\times8$ and $10\times10$\,cm, and four cues are computed in each window:
+(1) a reflection-pattern cue, which compares the measured power with the power predicted for clothing alone at the local incidence angle given by the RGB-D surface normal;
+(2) the absolute power;
+(3) the contrast between the window and a surrounding ring; and
+(4) the distance to the body outline.
+% CHECK: confirm the wording of cues (2)-(4) against the feature code (abs_pm, ring_contrast_pm, edge_cm).
+Each cue is converted to a z-score within the scan (median and standard deviation over all spots and windows), so that scans at different distances and powers are comparable; undefined values are set to $-3$. The four z-scores are added with equal weights, and the spot's score is the maximum over its three windows. The highest-scoring spot is the detector's guess. For a ranked list, the next guesses are the highest-scoring spots at least 10\,cm away from the guesses already chosen, as in non-maximum suppression. The detector has no trained parameters: the reflection pattern is measured, and the cues, windows and equal weights were fixed on the development data.
+
+\subsection{Data}
+All scans use a mannequin with one phone concealed under clothing (Table~\ref{tab:data}). Each \emph{set} contains a concealed scan, a scan of the same mannequin with no phone, and a ground-truth image. Sets 1--16 (light-grey sweatshirt, 2.5 and 3.0\,m) were used to develop and fix the detector. Sets 17--35 were collected later with a different garment (a white T-shirt over a long-sleeve shirt, with trousers) and a newer calibration, at 2.5--4.8\,m; in sets 20, 23, 24, 27 and 35 the phone is under the trousers. The detector was never adjusted on these sets apart from using the reflection pattern measured for the new garment.
+
+\begin{table}[t]
+\centering
+\caption{Datasets}
+\label{tab:data}
+\begin{tabular}{lccc}
+\toprule
+Sets & Garment & Distance & Use \\
+\midrule
+1--16  & light-grey sweatshirt & 2.5, 3.0\,m & development \\
+17--26 & white T-shirt, trousers & 3.5--4.8\,m & test \\
+27--35 & white T-shirt, trousers & 2.5--2.9\,m & test \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Metrics}
+A guess is a \emph{hit} when it lies within 3\,cm of the labeled phone outline. We report top-1 (the first guess is a hit) and top-3 (any of the first three guesses is a hit). Scans with no phone are never used to compute these location rates; they serve two checks. First, a hit is marked as possibly \emph{lucky} when the top spot of the matching no-phone scan also falls within 3\,cm of the phone position, which means that location is bright even without a phone. Second, for presence detection, a threshold $T$ is set on the top score: a phone is \emph{detected} when the top score is at least $T$ and the top guess is a hit, and a \emph{false alarm} occurs when a no-phone scan scores at least $T$.
+
+\section{Results}
+
+\subsection{Test on Unseen Garment and Distances}
+With all settings fixed on sets 1--16, the detector was run once on all 19 test sets (Table~\ref{tab:results}). Its first guess was a hit in 12 of 19 scans and one of its top three guesses was a hit in 16 of 19. Every top-1 hit was within 2.1\,cm of the phone outline. Choosing a spot at random would give a top-1 hit in only about 10--12\% of scans, the fraction of body spots that lie within 3\,cm of the phone. The detector worked at the farthest distance, 4.8\,m, where the radar returns only about a third as many body points as at 2.8\,m. Phones under the trousers were found first in 3 of 5 sets.
+
+\begin{table}[t]
+\centering
+\caption{Location results on the 19 unseen test sets (detector fixed on sets 1--16)}
+\label{tab:results}
+\begin{tabular}{lcc}
+\toprule
+Test sets & Top-1 & Top-3 \\
+\midrule
+17--26 (3.5--4.8\,m) & 7 / 10 & 9 / 10 \\
+27--35 (2.5--2.9\,m) & 5 / 9 & 7 / 9 \\
+\midrule
+Phone under T-shirt & 9 / 14 & 12 / 14 \\
+Phone under trousers & 3 / 5 & 4 / 5 \\
+\midrule
+All & \textbf{12 / 19} & \textbf{16 / 19} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tuning Versus a Fixed Detector}
+To test whether the new data could improve the detector, we split sets 17--35 into a tuning half (sets 18, 19, 21, 24, 25, 29, 30, 32, 34, 35) and a held-out half (sets 17, 20, 22, 23, 26, 27, 28, 31, 33). The split was fixed by a rule before any scoring, so that both halves cover near and far distances and phones on the chest, belly and trousers. We tried 48 combinations of training pool (tuning half alone or with sets 1--16), window sets, and scoring methods, from integer weight search and greedy cue selection to logistic regression and gradient-boosted trees. Each combination was evaluated only by leave-one-set-out on the tuning half, the best one was selected, and the held-out half was scored once.
+
+The selected combination, which placed a large weight on the distance to the body outline, located the phone first in 8 of 10 tuning sets but in only 3 of 9 held-out sets (6 of 9 top-3). The fixed equal-weight detector located the phone first in 6 of 9 held-out sets and in the top three in 7 of 9, and no combination exceeded it on the held-out half. With only ten tuning sets, differences of one or two sets are within chance, so tuning mainly fitted noise. This supports keeping the detector fixed rather than learning its weights from small datasets.
+
+Fig.~\ref{fig:results} shows the fixed detector's guesses on the held-out sets, drawn on the ground-truth images. In 4 of the 6 held-out top-1 hits, the no-phone scan's top spot was also within 3\,cm of the phone position, so part of the location accuracy comes from phones placed on spots that are already bright.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{results_rgb.png}
+\caption{Guesses of the fixed detector on held-out sets, projected onto the ground-truth images. Cyan: labeled phone; green, yellow, orange: first, second and third guesses. Top: hits at 3.7, 4.8 and 2.8\,m. Bottom: set 23 (trousers, found as the second guess), set 27 (trousers, missed) and set 33 (first guess 6.6\,cm away).}
+\label{fig:results}
+\end{figure*}
+
+\subsection{Presence Detection and Failure Cases}
+Presence detection is the main weakness. With the threshold fixed on sets 1--16 ($T=12.0$), 2 of the 19 test phones were detected with no false alarms. In the tuning/held-out test, a threshold set at the 90th percentile of the tuning half's no-phone scores ($T=9.68$) produced 1 false alarm in 9 held-out no-phone scans but detected only 2 of 9 phones. Top scores of no-phone scans (4.8--12.0) overlap those of phone scans (6.2--12.2), so no threshold gives both a high detection rate and few false alarms.
+
+The no-phone scans explain much of this overlap. In the white T-shirt data, 10--12\% of the points in the waist band were at least 12\,dB above the scan median, compared with 0.3--0.7\% in sets 1--16; this difference is not explained by distance and is likely caused by the layered shirts and hems. These bright spots outscore the phone in the failure cases (Fig.~\ref{fig:fail}). Phones under the trousers raised the raw power at the phone by 2.6--7\,dB relative to the same location in the no-phone scan, whereas phones under the T-shirt raised it by at most 1.6\,dB, yet the trouser phones were still harder to rank first because brighter spots on the torso competed with them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{scoremaps_failed.png}
+\caption{Score maps of held-out sets where the first guess missed. Bright spots on the chest and waist outscore phones under the trousers (sets 23, 27); in set 33 the first guess is 6.6\,cm from the phone.}
+\label{fig:fail}
+\end{figure}
+
+\section{Discussion}
+The results show that a single-view sub-THz radar, guided by an RGB-D camera, can locate a concealed phone on the body using a measured reflection pattern, without training a model, and that the same fixed detector transfers to a new garment and to distances up to 4.8\,m. The reflection pattern also explains the main limitation: the phone's gain over clothing falls to the noise level beyond about $\pm8^\circ$, so a phone tilted away from the radar cannot be recognized from one view. Because the radar records a single scan rather than a full-band sweep, the phone cannot be separated from the body in depth, and detection relies on brightness and its angular behavior across the surface.
+
+Three limitations remain. First, presence detection is weak because the bare mannequin has bright spots, mainly at the waist, that score as high as a phone; the location results should therefore be read as finding the phone on a person known to carry one. Second, phones under trousers are harder to rank first even though they raise the power more, because brighter torso spots compete with them. Third, all scans use a mannequin and two garments, and each test contains only 9 to 19 scans, so the rates have wide uncertainty; one scan changes a rate by 5--11 percentage points.
+
+\section*{Acknowledgements}
+I thank Prof. Ashutosh Sabharwal for supervising this project, and Yiying Liu for mentorship and technical guidance on the radar system and data processing. I also thank the Rice Wireless Lab for access to the radar hardware and computing resources.
+
+\section*{CRediT Author Statement}
+\textbf{Yung-Hsin (Sean) Tsai:} Conceptualization, Methodology, Software, Investigation, Data curation, Formal analysis, Visualization, Writing -- original draft.
+
+\begin{thebibliography}{99}
+
+\bibitem{chen2005}
+H.-M. Chen, S.~Lee, R.~M. Rao, M.-A. Slamani, and P.~K. Varshney, ``Imaging for concealed weapon detection: A tutorial overview of development in imaging sensors and processing,'' \emph{IEEE Signal Process. Mag.}, vol.~22, no.~2, pp.~52--61, 2005, doi: 10.1109/MSP.2005.1406480.
+
+\bibitem{olmos2018}
+R.~Olmos, S.~Tabik, and F.~Herrera, ``Automatic handgun detection alarm in videos using deep learning,'' \emph{Neurocomputing}, vol.~275, pp.~66--72, 2018, doi: 10.1016/j.neucom.2017.05.012.
+
+\bibitem{senior2005}
+A.~Senior, S.~Pankanti, A.~Hampapur, L.~Brown, Y.-L. Tian, A.~Ekin, J.~Connell, C.~F. Shu, and M.~Lu, ``Enabling video privacy through computer vision,'' \emph{IEEE Security Privacy}, vol.~3, no.~3, pp.~50--57, 2005, doi: 10.1109/MSP.2005.65.
+
+\bibitem{kowalski2019}
+M.~Kowalski, ``Hidden object detection and recognition in passive terahertz and mid-wavelength infrared,'' \emph{J. Infrared Millim. Terahertz Waves}, vol.~40, pp.~1074--1091, 2019, doi: 10.1007/s10762-019-00628-7.
+
+\bibitem{nas2015}
+National Academies of Sciences, Engineering, and Medicine, \emph{Airport Passenger Screening Using Backscatter X-Ray Machines: Compliance with Standards}. Washington, DC, USA: The National Academies Press, 2015, doi: 10.17226/21710.
+
+\bibitem{sheen2001}
+D.~M. Sheen, D.~L. McMakin, and T.~E. Hall, ``Three-dimensional millimeter-wave imaging for concealed weapon detection,'' \emph{IEEE Trans. Microw. Theory Techn.}, vol.~49, no.~9, pp.~1581--1592, 2001, doi: 10.1109/22.942570.
+
+\bibitem{federici2005}
+J.~F. Federici, B.~Schulkin, F.~Huang, D.~Gary, R.~Barat, F.~Oliveira, and D.~Zimdars, ``THz imaging and sensing for security applications---explosives, weapons and drugs,'' \emph{Semicond. Sci. Technol.}, vol.~20, no.~7, pp.~S266--S280, 2005, doi: 10.1088/0268-1242/20/7/018.
+
+\bibitem{nas2017}
+National Academies of Sciences, Engineering, and Medicine, \emph{Airport Passenger Screening Using Millimeter Wave Machines: Compliance with Guidelines}. Washington, DC, USA: The National Academies Press, 2017, doi: 10.17226/24936.
+
+\bibitem{cooper2011}
+K.~B. Cooper, R.~J. Dengler, N.~Llombart, B.~Thomas, G.~Chattopadhyay, and P.~H. Siegel, ``THz imaging radar for standoff personnel screening,'' \emph{IEEE Trans. Terahertz Sci. Technol.}, vol.~1, no.~1, pp.~169--182, 2011, doi: 10.1109/TTHZ.2011.2159556.
+
+\bibitem{grajal2015}
+J.~Grajal, A.~Badolato, G.~Rubio-Cidre, L.~\'Ubeda-Medina, B.~Mencia-Oliva, A.~Garcia-Pino, B.~Gonzalez-Valdes, and O.~Rubi\~nos, ``3-D high-resolution imaging radar at 300\,GHz with enhanced FoV,'' \emph{IEEE Trans. Microw. Theory Techn.}, vol.~63, no.~3, pp.~1097--1107, 2015, doi: 10.1109/TMTT.2015.2391105.
+
+\bibitem{robertson}
+D.~A. Robertson, S.~L. Cassidy, D.~G. Macfarlane, N.~Llombart, E.~Gandini, and T.~Bryllert, ``Submillimetre wave 3D imaging radar for security applications,'' in \emph{IET Colloq. Millimetre-Wave and Terahertz Engineering \& Technology}, 2016, doi: 10.1049/ic.2016.0014.
+
+\bibitem{mitchell2023}
+K.~Mitchell, K.~Kassem, C.~Kaul, V.~Kapitany, P.~Binner, A.~Ramsay, D.~Faccio, and R.~Murray-Smith, ``mmSense: Detecting concealed weapons with a miniature radar sensor,'' in \emph{Proc. IEEE Int. Conf. Acoust., Speech Signal Process. (ICASSP)}, 2023, pp.~1--5, doi: 10.1109/ICASSP49357.2023.10095884.
+
+\bibitem{pei2024}
+D.~Pei, D.~Gong, K.~Liu, X.~Zeng, S.~Zhang, M.~Chen, and K.~Zheng, ``mmCTD: Concealed threat detection for cruise ships via mmWave radar,'' \emph{IEEE Trans. Veh. Technol.}, vol.~73, no.~12, pp.~18434--18451, 2024, doi: 10.1109/TVT.2024.3352039.
+
+\bibitem{kaul2024}
+C.~Kaul, K.~J. Mitchell, K.~Kassem, A.~Tragakis, V.~Kapitany, I.~Starshynov, F.~Villa, R.~Murray-Smith, and D.~Faccio, ``AI-enabled sensor fusion of time-of-flight imaging and mmWave for concealed metal detection,'' \emph{Sensors}, vol.~24, no.~18, art.~no.~5865, 2024, doi: 10.3390/s24185865.
+
+\bibitem{gao2022}
+X.~Gao, H.~Liu, S.~Roy, G.~Xing, A.~Alansari, and Y.~Luo, ``Learning to detect open carry and concealed object with 77\,GHz radar,'' \emph{IEEE J. Sel. Topics Signal Process.}, vol.~16, no.~4, pp.~791--803, 2022, doi: 10.1109/JSTSP.2022.3171168.
+
+\bibitem{wu2020}
+C.~Wu, F.~Zhang, B.~Wang, and K.~J.~R. Liu, ``mSense: Towards mobile material sensing with a single millimeter-wave radio,'' \emph{Proc. ACM Interact. Mob. Wearable Ubiquitous Technol.}, vol.~4, no.~3, pp.~1--20, 2020, doi: 10.1145/3411822.
+
+\end{thebibliography}
+
+\end{document}

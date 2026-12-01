@@ -1,0 +1,123 @@
+{
+ "rule": "strata distance x place, sorted by distance, global alternation starting with tune",
+ "tune": [
+  18,
+  19,
+  21,
+  24,
+  25,
+  29,
+  30,
+  32,
+  34,
+  35
+ ],
+ "held_out": [
+  17,
+  20,
+  22,
+  23,
+  26,
+  27,
+  28,
+  31,
+  33
+ ],
+ "attributes": {
+  "17": {
+   "distance_m": 3.6,
+   "place": "chest",
+   "range": "far"
+  },
+  "18": {
+   "distance_m": 3.5,
+   "place": "chest",
+   "range": "far"
+  },
+  "19": {
+   "distance_m": 3.6,
+   "place": "chest",
+   "range": "far"
+  },
+  "20": {
+   "distance_m": 3.9,
+   "place": "trousers",
+   "range": "far"
+  },
+  "21": {
+   "distance_m": 3.6,
+   "place": "belly",
+   "range": "far"
+  },
+  "22": {
+   "distance_m": 3.7,
+   "place": "chest",
+   "range": "far"
+  },
+  "23": {
+   "distance_m": 3.7,
+   "place": "trousers",
+   "range": "far"
+  },
+  "24": {
+   "distance_m": 3.8,
+   "place": "trousers",
+   "range": "far"
+  },
+  "25": {
+   "distance_m": 4.4,
+   "place": "chest",
+   "range": "far"
+  },
+  "26": {
+   "distance_m": 4.8,
+   "place": "chest",
+   "range": "far"
+  },
+  "27": {
+   "distance_m": 2.5,
+   "place": "trousers",
+   "range": "near"
+  },
+  "28": {
+   "distance_m": 2.8,
+   "place": "belly",
+   "range": "near"
+  },
+  "29": {
+   "distance_m": 2.8,
+   "place": "belly",
+   "range": "near"
+  },
+  "30": {
+   "distance_m": 2.8,
+   "place": "chest",
+   "range": "near"
+  },
+  "31": {
+   "distance_m": 2.8,
+   "place": "belly",
+   "range": "near"
+  },
+  "32": {
+   "distance_m": 2.9,
+   "place": "belly",
+   "range": "near"
+  },
+  "33": {
+   "distance_m": 2.7,
+   "place": "belly",
+   "range": "near"
+  },
+  "34": {
+   "distance_m": 2.7,
+   "place": "belly",
+   "range": "near"
+  },
+  "35": {
+   "distance_m": 2.7,
+   "place": "trousers",
+   "range": "near"
+  }
+ }
+}

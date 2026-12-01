@@ -1,0 +1,16 @@
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.blg
+*.bbl
+# Python
+__pycache__/
+*.pyc
+# raw data and large intermediate files stay in the lab
+*.bin
+data*/
+*_2d/

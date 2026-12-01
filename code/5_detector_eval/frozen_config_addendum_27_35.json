@@ -1,0 +1,18 @@
+{
+  "_comment": "Addendum for sets 27-35 (collected 2026-11-22), written 2026-11-22 BEFORE the system was run on these sets. The system itself is unchanged: frozen_config.json applies in full (white T-shirt pattern, 4 features, equal weights, 3 windows, hit rule).",
+  "written_at": "2026-11-22",
+  "data": {
+    "sets": [27, 28, 29, 30, 31, 32, 33, 34, 35],
+    "distance_m_from_rgbd": "2.5-2.9",
+    "garment": "white T-shirt over a light-blue long-sleeve shirt, black trousers",
+    "phone_under_trousers_report_separately": [27, 35],
+    "patch_layout": "two layouts used on 2026-11-22; Sean reports no visible difference; not analysed separately",
+    "notes_from_rgb": "set 31 phone tilted in the ground-truth photo; set 32 mannequin turned"
+  },
+  "thresholds_reported": {
+    "T1": {"value": 12.0, "origin": "frozen_config.json: just above the highest empty-body score of sets 1-16 (light-grey sweatshirt, 2.5-3.0 m)", "mismatch": "different garment"},
+    "T2": {"value": 9.7, "origin": "same rule applied to the white T-shirt sets 17-26: highest empty-body score 9.67", "mismatch": "different distance (3.5-4.8 m)"},
+    "rule": "both thresholds fixed here before any 27-35 result was computed; both are reported; neither is changed afterwards"
+  },
+  "primary_metric": "localization top-1 / top-3 (no threshold), outline + 3 cm rule; lucky-hit check against the empty body of the same pose"
+}

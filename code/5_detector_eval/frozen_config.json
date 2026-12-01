@@ -1,0 +1,35 @@
+{
+  "_comment": "Held-out test on sets 17-26 (collected 2026-11-20/21). Frozen on 2026-11-21 BEFORE any system output on these sets was computed or looked at. Nothing below may be changed after seeing the results.",
+  "frozen_at": "2026-11-21",
+  "data": {
+    "sets": [17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+    "captures": "concealed (scored), nophone (false-alarm control only, never compared with its concealed partner), groundtruth (phone location only, never seen by the system)",
+    "report_separately": {"phone_under_trousers": [20, 23, 24]},
+    "garment": "white T-shirt (over a light-blue long-sleeve shirt)"
+  },
+  "processing": {
+    "radar": "preprocess_radar_data_v2.py --combine mean4 --select peaks --detector floor --floor-db 25 --pfa 1e-5 --rmin 2.2 --rmax 12 --azmin -30 --azmax 30 (same as sets 1-16), original .bin files",
+    "rgbd": "preprocess_rgbd_data_v2.py, first frame (same as sets 1-16)",
+    "calibration": "rgbd_radar_calib_11_13_26.npy (sets 17-26 were collected after the 11/13 recalibration; radar and camera not moved since)",
+    "body_crop_and_labels": "pointnet_phone_v4/prepare_data.py with the same settings as data4_new (dilate 20 px, depth_front 0.10, depth_back 0.45, body_side 0.2, outline labels, margin 0.04, phone_front 0.15, phone_back 0.30, min_height 0.4, max_lateral 0.45); phone outline from the ground-truth capture (black-pixel finder, or a hand box from the ground-truth image if the finder fails), applied to the concealed capture of the same pose",
+    "angles": "point_offsets_2d.py (RGB-D surface normals -> incidence, d_az, d_el), calibration 11/13"
+  },
+  "system": {
+    "reflection_pattern": "reflection_pattern_system_white (phones under white T-shirt on the board vs white T-shirt hung alone); measured box |d_az|<=11.5, |d_el|<=9.75 deg",
+    "features": ["local_gain", "abs_pm", "ring_contrast_pm", "edge_cm"],
+    "weights": [1.0, 1.0, 1.0, 1.0],
+    "standardisation": "each feature z-scored within the scan (median, std over all valid spot x window entries); NaN -> -3",
+    "windows_cm": ["8x16", "16x8", "10x10"],
+    "spot_grid_cm": 2,
+    "spot_score": "sum of the 4 z-scores, best of the 3 windows",
+    "skipped_regions": "head/neck and lower legs (body_regions.py)",
+    "threshold_for_detection": 12.0
+  },
+  "scoring": {
+    "hit_rule": "top guess (spot centre) within 3 cm of the phone outline (nearest labelled phone radar point)",
+    "top3": "3 picks separated by more than 10 cm; hit if any is within 3 cm",
+    "detection_with_threshold": "concealed scan detected = top score >= threshold AND top guess is a hit",
+    "false_alarm": "no-phone scan whose top score >= threshold",
+    "chance_level": "fraction of spots within 3 cm of the phone outline"
+  }
+}
